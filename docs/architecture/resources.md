@@ -1,0 +1,35 @@
+# Kaynak Envanteri
+
+> Buraya girmeyen hiçbir kaynak Azure'da açılmaz.
+
+**Son güncelleme:** F0 (2026-12-12)
+**Bölge:** North Europe (planlanan) · **Resource Group:** `rg-feedbackinsight-dev` (planlanan)
+
+## Azure kaynakları
+
+| Kaynak | Ad (planlanan) | Ne için | Faz | Durum |
+|---|---|---|---|---|
+| Resource Group | `rg-feedbackinsight-dev` | Yaşam döngüsü sınırı | F4 | ⬜ |
+| Service Bus (Basic) | `sb-feedbackinsight-dev` | Geri bildirim kuyruğu | F4 | ⬜ |
+| Azure SQL (ücretsiz teklif) | `sql-feedbackinsight-dev` | Sınıflandırılmış kayıtlar | F4 | ⬜ |
+| Azure OpenAI | `oai-feedbackinsight-dev` | Sınıflandırma | F2/F4 | ⬜ |
+| Key Vault | `kv-feedbackinsight-dev` | Sırlar | F4 | ⬜ |
+| Virtual Network | `vnet-feedbackinsight-dev` | AKS + private endpoint | F4 | ⬜ |
+| AKS | `aks-feedbackinsight-dev` | Barındırma, scale-out | F4 | ⬜ |
+| Log Analytics + App Insights | `log-` / `appi-feedbackinsight-dev` | Log, metrik, trace | F4 | ⬜ |
+
+Henüz hiçbir Azure kaynağı açılmadı.
+
+## Geliştirme araçları
+
+| Araç | Faz | Durum |
+|---|---|---|
+| .NET SDK 10 | F0 | ✅ |
+| Aspire proje şablonları 17.0.1 | F0 | ✅ |
+| Docker Desktop | F1 | ✅ kurulu |
+| Azure CLI, kubectl, Helm, k6 | F4–F5 | ⬜ |
+
+## Yerel disk düzeni
+
+- Proje: `D:\feedback-insight`
+- NuGet önbelleği: `D:\nuget\packages` (kullanıcı ortam değişkeni `NUGET_PACKAGES`)

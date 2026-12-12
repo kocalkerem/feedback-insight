@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FeedbackInsight.AppHost/FeedbackInsight.AppHost.csproj" />
+    <Project Path="src/FeedbackInsight.Classifier.Worker/FeedbackInsight.Classifier.Worker.csproj" />
+    <Project Path="src/FeedbackInsight.Ingest.Api/FeedbackInsight.Ingest.Api.csproj" />
+    <Project Path="src/FeedbackInsight.Insights.Web/FeedbackInsight.Insights.Web.csproj" />
+    <Project Path="src/FeedbackInsight.Llm.Gateway/FeedbackInsight.Llm.Gateway.csproj" />
+    <Project Path="src/FeedbackInsight.ServiceDefaults/FeedbackInsight.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FeedbackInsight.Tests/FeedbackInsight.Tests.csproj" />
+  </Folder>
+</Solution>

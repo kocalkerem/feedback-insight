@@ -1,0 +1,22 @@
+# Devlog
+
+## F0 — İskelet (2026-12-12)
+
+**Eklenenler:** `global.json`, `FeedbackInsight.slnx`, Aspire AppHost + ServiceDefaults, dört boş servis
+(Ingest.Api, Llm.Gateway, Classifier.Worker, Insights.Web), xUnit v3 + `Aspire.Hosting.Testing` test projesi,
+GitHub Actions CI, `CLAUDE.md`, `docs/`.
+
+**Kararlar:**
+- Aspire 17'de `AddProject<TProject>` eskidi; projeler `AddDotnetProject(name, path)` ile yol üzerinden ekleniyor.
+  Bu yüzden AppHost'ta servis `ProjectReference`'ı ve `Projects.*` tipleri yok.
+- Kaynak adları `ResourceNames` sınıfında; test projesi AppHost'u da bu tip üzerinden buluyor
+  (`DistributedApplicationTestingBuilder.CreateAsync(typeof(ResourceNames))`).
+- .NET 10 SDK'da `dotnet test` VSTest modunu xUnit v3 ile desteklemiyor; `global.json`'a
+  `"test": { "runner": "Microsoft.Testing.Platform" }` eklendi. Komut: `dotnet test --solution FeedbackInsight.slnx`.
+- AppHost'un `http` profiline `ASPIRE_ALLOW_UNSECURED_TRANSPORT=true` eklendi; şablonda eksikti ve profil açılışta hata veriyordu.
+- Health endpoint'leri (`/health`, `/alive`) şablon gereği yalnız Development'ta açık; AKS probe'ları için F5'te ele alınacak.
+
+**Takılınanlar:** C diski doldu; proje `D:\feedback-insight`'a, NuGet önbelleği `D:\nuget\packages`'a
+(kullanıcı düzeyinde `NUGET_PACKAGES`) taşındı.
+
+**Doğrulama:** build temiz (0 uyarı); 4 integration test geçti (3 HTTP servis sağlıklı + worker Running).

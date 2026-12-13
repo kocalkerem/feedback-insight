@@ -13,7 +13,9 @@ public class AppHostTests(AppHostFixture fixture) : IClassFixture<AppHostFixture
         await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync(resourceName, cancellationToken)
             .WaitAsync(AppHostFixture.StartupTimeout, cancellationToken);
 
-        using var httpClient = fixture.App.CreateHttpClient(resourceName, "http");
+        // No auto-redirect: Aspire's health check must get 200 on http, not a redirect to https.
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using var httpClient = new HttpClient(handler) { BaseAddress = fixture.App.GetEndpoint(resourceName, "http") };
         using var response = await httpClient.GetAsync("/health", cancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

@@ -16,6 +16,11 @@ GitHub Actions CI, `CLAUDE.md`, `docs/`.
 - AppHost'un `http` profiline `ASPIRE_ALLOW_UNSECURED_TRANSPORT=true` eklendi; şablonda eksikti ve profil açılışta hata veriyordu.
 - Health endpoint'leri (`/health`, `/alive`) şablon gereği yalnız Development'ta açık; AKS probe'ları için F5'te ele alınacak.
 
+**CI düzeltmesi:** İlk CI çalışmasında 4 test de `StartAsync`'te 2 dk zaman aşımına düştü. Sebep: GitHub runner'da
+dev sertifikası güvenilir değil; Aspire health check'i `https` endpoint'ine gidip `UntrustedRoot` aldı, `llm-gateway`
+hiç healthy olmadı, `WaitFor` zinciri takıldı. Health check'ler `endpointName: "http"` ile http'ye bağlandı.
+Testler tek bir AppHost'u paylaşan `AppHostFixture`'a geçti (yerelde 1 dk 38 sn → 27 sn).
+
 **Takılınanlar:** C diski doldu; proje `D:\feedback-insight`'a, NuGet önbelleği `D:\nuget\packages`'a
 (kullanıcı düzeyinde `NUGET_PACKAGES`) taşındı.
 

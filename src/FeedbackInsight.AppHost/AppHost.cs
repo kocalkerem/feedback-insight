@@ -1,10 +1,11 @@
+// Health checks probe the http endpoint: the dev certificate is untrusted on CI runners.
 var builder = DistributedApplication.CreateBuilder(args);
 
 var gateway = builder.AddDotnetProject(ResourceNames.LlmGateway, "../FeedbackInsight.Llm.Gateway")
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 var ingestApi = builder.AddDotnetProject(ResourceNames.IngestApi, "../FeedbackInsight.Ingest.Api")
-    .WithHttpHealthCheck("/health")
+    .WithHttpHealthCheck("/health", endpointName: "http")
     .WithExternalHttpEndpoints();
 
 builder.AddDotnetProject(ResourceNames.ClassifierWorker, "../FeedbackInsight.Classifier.Worker")
@@ -12,7 +13,7 @@ builder.AddDotnetProject(ResourceNames.ClassifierWorker, "../FeedbackInsight.Cla
     .WaitFor(gateway);
 
 builder.AddDotnetProject(ResourceNames.InsightsWeb, "../FeedbackInsight.Insights.Web")
-    .WithHttpHealthCheck("/health")
+    .WithHttpHealthCheck("/health", endpointName: "http")
     .WithExternalHttpEndpoints()
     .WaitFor(ingestApi);
 

@@ -28,3 +28,12 @@ Testler tek bir AppHost'u paylaşan `AppHostFixture`'a geçti (yerelde 1 dk 38 s
 (kullanıcı düzeyinde `NUGET_PACKAGES`) taşındı.
 
 **Doğrulama:** build temiz (0 uyarı); 4 integration test geçti (3 HTTP servis sağlıklı + worker Running).
+
+## Karar — insighthub ile ayrı AKS cluster'ları (2026-12-20)
+
+İki projede de AKS + KEDA + k6 planlı (insighthub Adım 9, burada F4–F5). Ortak cluster değerlendirildi; reddedildi.
+- **Ortak cluster'ın bedeli:** insighthub Adım 7'de VNet peering + paylaşılan private DNS, Adım 9'un bu projenin F4'üne
+  bağımlı hale gelmesi, iki projenin planının değişmesi.
+- **Ayrı cluster'ın bedeli:** projeler sırayla çalışıldığı ve kullanılmayan cluster `az aks stop` ile durdurulduğu için
+  aylık birkaç dolar fark; asıl risk açık unutmak (resource group başına budget alert ile karşılanır).
+- **Karar:** her proje kendi cluster'ını kurar; planlar değişmez.

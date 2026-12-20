@@ -108,7 +108,10 @@ Aspire kaynak adları tek yerde: `src/FeedbackInsight.AppHost/ResourceNames.cs`.
 
 ## Çalışma şekli
 
-- Her faz sonunda ve büyük değişikliklerde `docs/devlog.md` güncellenir; gözlemlenmeyen şey yazılmaz.
+- **Md dosyalarını güncel tutmak Claude Code'un görevidir** (`CLAUDE.md`, `README.md`, `docs/devlog.md`,
+  `docs/architecture/resources.md`, `docs/adr/README.md`). Her güncellemeden önce hangi dosyada ne değişeceği
+  geliştiriciye kısaca bildirilir.
+- Her faz sonunda, büyük değişikliklerde ve alınan kararlarda `docs/devlog.md` güncellenir; gözlemlenmeyen şey yazılmaz.
 - **ADR'leri geliştirici yazar.** Claude Code yalnızca başlık önerir.
 - Git komutları önce söylenir; commit/push geliştiricidedir.
 - Yeni Azure kaynağı önce `docs/architecture/resources.md` envanterine girer.

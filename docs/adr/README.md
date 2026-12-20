@@ -9,3 +9,4 @@ ADR'leri geliştirici yazar. Biçim: `NNNN-baslik.md` — Bağlam, Karar, Sonuç
 - Mesajlaşma: MassTransit yerine doğrudan `Azure.Messaging.ServiceBus`
 - Veritabanı: Azure SQL ücretsiz teklifi
 - Image registry: ghcr.io
+- insighthub ile ayrı AKS cluster'ları (ortak cluster yerine)

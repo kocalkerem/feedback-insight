@@ -2,7 +2,7 @@
 
 > Buraya girmeyen hiçbir kaynak Azure'da açılmaz.
 
-**Son güncelleme:** F0 (2026-12-12)
+**Son güncelleme:** F0 sonrası (2026-12-20)
 **Bölge:** North Europe (planlanan) · **Resource Group:** `rg-feedbackinsight-dev` (planlanan)
 
 ## Azure kaynakları
@@ -15,7 +15,8 @@
 | Azure OpenAI | `oai-feedbackinsight-dev` | Sınıflandırma | F2/F4 | ⬜ |
 | Key Vault | `kv-feedbackinsight-dev` | Sırlar | F4 | ⬜ |
 | Virtual Network | `vnet-feedbackinsight-dev` | AKS + private endpoint | F4 | ⬜ |
-| AKS | `aks-feedbackinsight-dev` | Barındırma, scale-out | F4 | ⬜ |
+| AKS | `aks-feedbackinsight-dev` | Barındırma, scale-out (insighthub ile paylaşılmaz; kullanılmadığında `az aks stop`) | F4 | ⬜ |
+| Budget alert | `rg-feedbackinsight-dev` kapsamında | Açık unutulan kaynağı yakalamak | F4 | ⬜ |
 | Log Analytics + App Insights | `log-` / `appi-feedbackinsight-dev` | Log, metrik, trace | F4 | ⬜ |
 
 Henüz hiçbir Azure kaynağı açılmadı.

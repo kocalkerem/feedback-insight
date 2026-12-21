@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FeedbackInsight.ServiceDefaults\FeedbackInsight.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\FeedbackInsight.Contracts\FeedbackInsight.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.1" />
   </ItemGroup>
 
   <PropertyGroup>

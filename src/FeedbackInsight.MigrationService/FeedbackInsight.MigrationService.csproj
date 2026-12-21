@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-FeedbackInsight.MigrationService-e5d913e9-3b0f-4ee4-a7ad-1f3b18cc6c02</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FeedbackInsight.Data\FeedbackInsight.Data.csproj" />
+    <ProjectReference Include="..\FeedbackInsight.ServiceDefaults\FeedbackInsight.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

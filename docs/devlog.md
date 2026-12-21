@@ -37,3 +37,24 @@ Testler tek bir AppHost'u paylaşan `AppHostFixture`'a geçti (yerelde 1 dk 38 s
 - **Ayrı cluster'ın bedeli:** projeler sırayla çalışıldığı ve kullanılmayan cluster `az aks stop` ile durdurulduğu için
   aylık birkaç dolar fark; asıl risk açık unutmak (resource group başına budget alert ile karşılanır).
 - **Karar:** her proje kendi cluster'ını kurar; planlar değişmez.
+
+## F1 — Alım hattı (devam ediyor, 2026-12-20)
+
+**Eklenenler:** `Contracts` (mesaj `FeedbackReceived`, `QueueNames`), `Data` (`Feedback` entity, `FeedbackDbContext`,
+`InitialCreate` migration), `MigrationService` (şemayı kurup çıkar). AppHost'a Service Bus emulator + `feedback-received`
+kuyruğu (`MaxDeliveryCount = 5`) ve SQL Server (`WithDataVolume`, testlerde kapalı) eklendi. Ingest.Api'de
+`POST /api/feedback` (doğrulama, 202). Worker'da `ServiceBusProcessor` iskeleti ve sahte sınıflandırıcı (`fake-v1`).
+
+**Kararlar:**
+- API yalnızca kuyruğa yazar; kaydı worker yazar (dual write yok; kayıt işlenene kadar görünmez).
+- Basic tier'da duplicate detection yok: isteğe bağlı `Idempotency-Key` (GUID) kayıt kimliği olur, PK mükerreri engeller.
+- PK nonclustered, clustered index `ReceivedAt` üzerinde: SQL Server `uniqueidentifier`'ı son byte'larından sıralar,
+  UUID v7 clustered key olsa sayfaları parçalardı.
+- Migration'ı ayrı bir servis uygular, worker `WaitForCompletion` ile bekler (AKS'te karşılığı bir Job).
+- `Microsoft.Bcl.Cryptography` 10.0.16'ya sabitlendi (AppHost, Data): `Microsoft.Data.SqlClient` 7.1.1 açıklı 10.0.15'i
+  çekiyor (NU1903, GHSA-jhxf-6qff-p2jg). Aspire 17.0.2 de düzeltmiyor.
+
+**Gözlenen:** Emulator, iki SQL container'ı ve migration ayağa kalktı; boş metin ve geçersiz anahtar 400, geçerli istek 202.
+Handler henüz yazılmadığı için worker `NotImplementedException` alıyor; işlemci mesajı abandon edip yeniden teslim ediyor.
+
+**Sırada:** `FeedbackMessageHandler`'ı geliştiriciyle birlikte yazmak, ardından integration testler.

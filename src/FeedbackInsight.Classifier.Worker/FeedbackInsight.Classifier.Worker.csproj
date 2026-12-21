@@ -8,10 +8,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.1" />
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\FeedbackInsight.ServiceDefaults\FeedbackInsight.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\FeedbackInsight.Contracts\FeedbackInsight.Contracts.csproj" />
+    <ProjectReference Include="..\FeedbackInsight.Data\FeedbackInsight.Data.csproj" />
   </ItemGroup>
 </Project>

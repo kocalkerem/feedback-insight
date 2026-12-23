@@ -18,4 +18,8 @@
     <ProjectReference Include="..\FeedbackInsight.Contracts\FeedbackInsight.Contracts.csproj" />
     <ProjectReference Include="..\FeedbackInsight.Data\FeedbackInsight.Data.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FeedbackInsight.Tests" />
+  </ItemGroup>
 </Project>

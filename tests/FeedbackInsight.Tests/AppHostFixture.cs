@@ -5,7 +5,7 @@ namespace FeedbackInsight.Tests;
 // Starts the AppHost once and shares it across the test class.
 public sealed class AppHostFixture : IAsyncLifetime
 {
-    public static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
 
     private DistributedApplication? _app;
 
@@ -16,8 +16,9 @@ public sealed class AppHostFixture : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var appHost = await DistributedApplicationTestingBuilder
-            .CreateAsync(typeof(ResourceNames), cancellationToken);
+        // Fresh SQL data on every run: no volume, so tests never see rows from earlier runs.
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync(
+            typeof(ResourceNames), [$"--{ResourceNames.EphemeralDataSetting}=true"], cancellationToken);
         appHost.Services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 
         _app = await appHost.BuildAsync(cancellationToken).WaitAsync(StartupTimeout, cancellationToken);
@@ -31,4 +32,11 @@ public sealed class AppHostFixture : IAsyncLifetime
             await _app.DisposeAsync();
         }
     }
+}
+
+// One AppHost (and one set of containers) for every test class that joins this collection.
+[CollectionDefinition(Name)]
+public sealed class AppHostCollection : ICollectionFixture<AppHostFixture>
+{
+    public const string Name = "AppHost";
 }

@@ -6,7 +6,12 @@ var builder = DistributedApplication.CreateBuilder(args);
 var messaging = builder.AddAzureServiceBus(ResourceNames.Messaging)
     .RunAsEmulator();
 messaging.AddServiceBusQueue(ResourceNames.FeedbackQueue, QueueNames.FeedbackReceived)
-    .WithProperties(queue => queue.MaxDeliveryCount = 5);
+    .WithProperties(queue =>
+    {
+        queue.MaxDeliveryCount = 5;
+        // Expired messages go to the DLQ instead of being dropped silently.
+        queue.DeadLetteringOnMessageExpiration = true;
+    });
 
 var sql = builder.AddSqlServer(ResourceNames.Sql);
 if (!string.Equals(builder.Configuration[ResourceNames.EphemeralDataSetting], "true", StringComparison.OrdinalIgnoreCase))

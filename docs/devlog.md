@@ -58,3 +58,16 @@ kuyruğu (`MaxDeliveryCount = 5`) ve SQL Server (`WithDataVolume`, testlerde kap
 Handler henüz yazılmadığı için worker `NotImplementedException` alıyor; işlemci mesajı abandon edip yeniden teslim ediyor.
 
 **Sırada:** `FeedbackMessageHandler`'ı geliştiriciyle birlikte yazmak, ardından integration testler.
+
+**Bilinen riskler (F1, 2026-12-22):**
+- Abandon'da backoff yok; tekrar denemeler anında tükenir. SQL için EF retry (Aspire varsayılanı) karşılıyor; LLM hataları için F2'de karar gerek.
+- Mesaj süresi dolunca `DeadLetteringOnMessageExpiration` kapalıysa iz bırakmadan silinir.
+- `Idempotency-Key` opsiyonel; göndermeyen istemcinin tekrar denemesi mükerrer kayıt üretir.
+- LLM çağrısı lock yenileme süresini (5 dk) aşarsa mesaj tekrar gelir (PK yakalar, ama LLM maliyeti boşa gider).
+- DLQ izlenmiyor; F4'te alarm, F6'da Copilot aracı.
+- Sıra garantisi yok; zaman `ReceivedAt`'ten okunur.
+
+**Karar — Azure SQL'de kalındı (2026-12-22):** Postgres değerlendirildi. insighthub'ın sunucusu 12 aylık
+750 saat kotasını tek başına dolduruyor; ikinci sunucu ücretli olur. Azure SQL ücretsiz teklifi abonelik boyunca geçerli.
+F4 için not: serverless veritabanı açık kaldığı sürece en az 0,5 vCore faturalanır; health check gibi periyodik
+bağlantılar auto-pause'u engellerse aylık kota birkaç günde biter. Kota dolunca "durdur" seçeneği seçilmeli.

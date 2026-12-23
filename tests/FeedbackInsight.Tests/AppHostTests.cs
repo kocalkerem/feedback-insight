@@ -1,6 +1,7 @@
 namespace FeedbackInsight.Tests;
 
-public class AppHostTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+[Collection(AppHostCollection.Name)]
+public class AppHostTests(AppHostFixture fixture)
 {
     [Theory]
     [InlineData(ResourceNames.IngestApi)]

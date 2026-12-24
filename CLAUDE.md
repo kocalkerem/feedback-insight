@@ -20,8 +20,8 @@ açıklarken varsayım yapma, adımları göster.
 
 ## Mevcut durum
 
-**Tamamlanan:** F0 (iskelet), F1 (alım hattı; CI'da container'lı çalışma henüz doğrulanmadı)
-**Sırada:** F2 — LLM Gateway, Worker gerçek sınıflandırma
+**Tamamlanan:** F0 (iskelet), F1 (alım hattı), F2 (LLM Gateway). CI'da container'lı çalışma henüz doğrulanmadı.
+**Sırada:** F3 — Blazor dashboard + haftalık özet, PII maskeleme
 
 ## Faz planı
 
@@ -29,12 +29,12 @@ açıklarken varsayım yapma, adımları göster.
 |---|---|---|
 | F0 | İskelet: solution, Aspire, boş servisler, CI | ✅ |
 | F1 | Alım hattı: API → Service Bus → Worker → SQL | ✅ |
-| F2 | LLM Gateway: YARP + `IChatClient`, rate limit, Redis cache | ⬜ |
+| F2 | LLM Gateway: YARP + `IChatClient`, rate limit, Redis cache | ✅ |
 | F3 | Blazor dashboard + haftalık özet (MVP) | ⬜ |
-| F4 | Azure altyapısı (Bicep): VNet, AKS, private endpoint | ⬜ |
-| F5 | CD + scale-out: Helm, KEDA, HPA, k6 | ⬜ |
+| F4 | Azure altyapısı (Bicep): VNet, AKS (network policy motoru açık), private endpoint | ⬜ |
+| F5 | CD + scale-out: Helm, KEDA, HPA, k6; gateway'de istemci doğrulama (token); faz sonunda network policy kuralları | ⬜ |
 | F6 | Ops Copilot: agent + MCP araçları | ⬜ |
-| F7 | (opsiyonel) network policy, AGC, fallback, canary | ⬜ |
+| F7 | (opsiyonel) AGC, fallback, canary | ⬜ |
 
 **Kural:** Faz sırası atlanmaz. Gelecek fazların kodunu şimdiden yazma.
 
@@ -54,7 +54,8 @@ feedback-insight/
 │   ├── FeedbackInsight.MigrationService/ # şemayı uygulayıp çıkar (AKS'te Job)
 │   ├── FeedbackInsight.Ingest.Api/       # geri bildirim alımı
 │   ├── FeedbackInsight.Classifier.Worker/# kuyruk tüketicisi
-│   ├── FeedbackInsight.Llm.Gateway/      # LLM erişim katmanı
+│   ├── FeedbackInsight.Llm.Gateway/      # LLM erişim katmanı (YARP, rate limit, cache)
+│   ├── FeedbackInsight.Llm.Stub/         # testler/CI için OpenAI uyumlu sahte model
 │   └── FeedbackInsight.Insights.Web/     # Blazor dashboard
 ├── tests/FeedbackInsight.Tests/          # integration (Aspire.Hosting.Testing) + unit test
 ├── docs/ (adr, architecture, devlog.md)

@@ -2,6 +2,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FeedbackInsight.ServiceDefaults\FeedbackInsight.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\FeedbackInsight.Contracts\FeedbackInsight.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.StackExchange.Redis" Version="17.0.1" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -9,5 +16,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FeedbackInsight.Tests" />
+  </ItemGroup>
 
 </Project>

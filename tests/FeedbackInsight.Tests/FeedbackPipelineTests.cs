@@ -23,7 +23,7 @@ public class FeedbackPipelineTests(AppHostFixture fixture)
 
         Assert.Equal("Delivery", stored.Category);
         Assert.Equal(Urgency.High, stored.Urgency);
-        Assert.Equal("fake-v1", stored.ClassifierVersion);
+        Assert.Equal($"llm-{ResourceNames.StubModel}-v1", stored.ClassifierVersion);
     }
 
     [Fact]

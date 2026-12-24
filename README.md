@@ -5,12 +5,15 @@ AI destekli müşteri geri bildirim platformu: alım → kuyruk → LLM ile sın
 
 ## Durum
 
-F0 (iskelet) ve F1 (alım hattı, sahte sınıflandırma) tamamlandı. Sırada F2: LLM Gateway.
+F0 (iskelet), F1 (alım hattı) ve F2 (LLM Gateway, gerçek sınıflandırma) tamamlandı. Sırada F3: dashboard.
 
 ## Gerekenler
 
 - .NET SDK 10 (`global.json` 10.0.303, `latestFeature`)
-- Docker Desktop, çalışır durumda (Service Bus emulator ve SQL Server container'ları; ilk açılış ~1,9 GB image çeker)
+- Docker Desktop, çalışır durumda (Service Bus emulator, SQL Server, Redis container'ları; ilk açılış ~1,9 GB image çeker)
+- Azure CLI ile `az login`: gateway Azure OpenAI'ye bu oturumla gider (endpoint ve deployment AppHost
+  `appsettings.json` → `Parameters`). Rolün olmasa da çalıştırmak için sahte model:
+  `dotnet run --project src/FeedbackInsight.AppHost -- --FeedbackInsight:FakeLlm=true`
 
 ## Çalıştırma
 

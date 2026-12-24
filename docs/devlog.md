@@ -100,3 +100,67 @@ mükerrer kontrolünü LLM çağrısından önceye almak; circuit breaker; uzun 
 750 saat kotasını tek başına dolduruyor; ikinci sunucu ücretli olur. Azure SQL ücretsiz teklifi abonelik boyunca geçerli.
 F4 için not: serverless veritabanı açık kaldığı sürece en az 0,5 vCore faturalanır; health check gibi periyodik
 bağlantılar auto-pause'u engellerse aylık kota birkaç günde biter. Kota dolunca "durdur" seçeneği seçilmeli.
+
+## F2 — LLM Gateway (2026-12-24)
+
+**Eklenenler:** `Llm.Gateway` (YARP, `/openai/{**}` → Azure OpenAI v1 API), `Llm.Stub` (OpenAI uyumlu sahte model;
+F1'in anahtar kelime kuralları buraya taşındı), AppHost'a Redis. Worker'da `LlmFeedbackClassifier` (`IChatClient`,
+JSON şema çıktı); `FakeFeedbackClassifier` silindi. Paketler (onaylı): `Yarp.ReverseProxy` 2.3.0,
+`Aspire.StackExchange.Redis` / `Aspire.Hosting.Redis` 17.0.1, `Azure.Identity` 1.21.0, `Microsoft.Extensions.AI.OpenAI` 11.1.0.
+
+**Kararlar:**
+- Worker'da anahtar yok: gateway gelen `api-key`/`Authorization`'ı siler, `DefaultAzureCredential` token'ını ekler.
+  Token önbellekte (bitişe 5 dk kalana kadar); `AzureCliCredential` her çağrıda `az` süreci açıyor.
+- Rate limit: `X-Client-Id` başına 1 dk sabit pencere, Redis `INCR` + `EXPIRE` (ek paket yok); aşımda 429 + `Retry-After`.
+  Sayaç Redis'te: gateway N replika olduğunda in-memory sayaç her pod'da ayrı sayardı.
+- Cache: anahtar = SHA-256(method + path + gövde), yalnız 200 yanıtlar, TTL 24 sa. Rate limit cache'ten önce: HIT de kotadan düşer.
+- Redis erişilemezse gateway "fail open": limit ve cache atlanır, istek geçer (uyarı loglanır).
+- Upstream'e `Accept-Encoding` gönderilmiyor: cache'teki baytlar ve `usage` okuma sıkıştırma çözmeden çalışsın.
+- Worker'da retry tek katman: OpenAI SDK'nın kendi retry'ı kapalı (`maxRetries: 0`), HttpClient resilience handler kalıyor;
+  deneme timeout'u 10 sn → 60 sn, toplam 3 dk (circuit breaker örnekleme süresi denemenin en az 2 katı olmak zorunda).
+- Mükerrer kontrolü LLM çağrısından önce (`AnyAsync`); PK yakalama yarış durumu için duruyor.
+- Testler ve CI stub ile (`FeedbackInsight:FakeLlm=true`); yerelde `dotnet run` insighthub'ın `oai-insighthub-dev01` /
+  `gpt-5.4-nano` kaynağına gider (yeni kaynak yok, TPM kotası ortak). PII maskeleme F3'e bırakıldı.
+
+**Takılınan:** İlk Azure denemesinde 400 `Tenant provided in token does not match resource token`.
+`DefaultAzureCredential` zincirinde `VisualStudioCredential`, `az login`'den önce geliyor ve VS başka tenant'ta açık.
+insighthub'daki çözüm uygulandı: `ExcludeVisualStudioCredential = true`. O sırada gönderilen 4 mesaj 5 denemeyi
+saniyeler içinde tüketip DLQ'ya gitti (abandon'da backoff yok riski gözlendi).
+
+**Doğrulama:**
+- Testler 32/32 (~1 dk 15 sn). Yeni: cache HIT, 429 + `Retry-After` (integration); cache anahtarı, `usage` okuma,
+  pencere hesabı, token önbelleği, model cevabı okuma (unit). İki gateway testi middleware'ler çıkarılınca kırıldı.
+- Elle (Azure): 4 geri bildirim `llm-gpt-5.4-nano-v1` ile sınıflandı (Türkçe dahil), API → satır ~5 sn.
+  Gateway'e aynı istek iki kez: MISS 839 ms, HIT 10 ms. `X-Client-Id` yok → 400. Redis'te `llmcache:*` ve `ratelimit:*`
+  anahtarları, dashboard'da `llm.tokens` (client, model, kind) görüldü.
+- Aynı metinli iki mesaj paralel işlendiği için ikisi de MISS oldu: cache yalnız ardışık tekrarda kazandırır.
+- Trace: ilk denemede API isteği ve worker'ın DB çağrıları ayrı trace'lerdi, Service Bus span'i yoktu (F1'in
+  "trace görünüyor" maddesi karşılanmıyordu). Sebep: Azure SDK'nın Service Bus span'leri deneysel ve
+  `Azure.Experimental.EnableActivitySource` anahtarı olmadan üretilmiyor; Aspire de bu anahtara bakıyor.
+  Ingest.Api ve Worker csproj'una `RuntimeHostConfigurationOption` olarak eklendi (env değişkeni yerine: AKS'te de geçerli).
+  Sonra tek geri bildirim tek trace oldu: ingest-api → classifier-worker → feedbackdb → llm-gateway → redis → llm-stub (2,08 sn).
+  Worker'da elle span gerekmedi; işleme span'i mesajdaki `Diagnostic-Id`'den devam ediyor.
+
+**Bilinen riskler (F2):**
+- `X-Client-Id` doğrulanmıyor; isteyen başka bir istemci gibi görünebilir. Token ile doğrulama F5'te, ağ izolasyonu F4/F5'te.
+- Streaming (`stream: true`) desteklenmiyor: cache middleware yanıtı tamamen bellekte tamponluyor.
+- Abandon'da backoff hâlâ yok; 429 alan mesaj resilience handler'ın denemeleri bitince hemen tekrar gelir.
+- Model 200 ile geçersiz içerik dönerse cevap yine cache'lenir; tekrar gelen mesaj 24 sa boyunca aynı bozuk cevabı alır (koddan çıkarıldı, denenmedi).
+  Bilerek böyle bırakıldı (2026-12-25): gerçek modelde görülmedi, worker geçersiz değeri zaten reddediyor. Görülürse ilk adım:
+  izin verilen değerleri JSON şemasına kesin liste (enum) olarak koymak; şu an yalnız prompt'ta ve alan açıklamalarında yazıyor.
+
+**Plan değişikliği (2026-12-24):** network policy opsiyonel F7'den çıkarıldı. Motor seçimi F4'te (cluster ayarı,
+sonradan değiştirmek node yenilemesi gerektirebilir), kurallar F5 sonunda (servislerin kiminle konuştuğu belli olunca).
+Gerekçe: ele geçirilmiş bir paket worker içinden dış ağa veri gönderebilir; pod çıkış trafiği varsayılan olarak açık.
+
+Gateway'de istemci doğrulama F5'e eklendi: istemci adı `X-Client-Id` yerine doğrulanmış token'dan okunacak. Şimdi
+yapılmadı, çünkü yerelde bütün servisler aynı `az login` kimliğini kullanıyor ve gateway onları ayırt edemez.
+
+**Redis arızasında karar ve düzeltme (2026-12-24):** Redis cevap veremezse istek yine Azure'a gider (fail open onaylandı).
+İlk kod yalnız `RedisException` yakalıyordu; `RedisTimeoutException` ise `TimeoutException`'dan türüyor, yani Redis yavaşlayınca
+istek hata alıyordu. İki middleware de artık ikisini yakalıyor. `LlmGatewayRedisOutageTests`: 4 testin 2'si ("slow") eski kodda kırıldı,
+düzeltmeden sonra 4'ü de geçti. Tüm testler 36/36 (~1 dk 35 sn, 2026-12-25).
+
+**Rate limit algoritması (2026-12-25):** sabit pencerede kalındı. Bilinen zayıflık: dakika sınırında teorik olarak limitin iki katı
+istek geçebilir. Bugün etkisi yok (worker aynı anda en fazla 4 mesaj işliyor). F5 yük testinde Azure'dan 429 görülürse
+kayan pencere / token bucket yeniden değerlendirilir.

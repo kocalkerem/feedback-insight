@@ -7,6 +7,7 @@
     <Project Path="src/FeedbackInsight.Ingest.Api/FeedbackInsight.Ingest.Api.csproj" />
     <Project Path="src/FeedbackInsight.Insights.Web/FeedbackInsight.Insights.Web.csproj" />
     <Project Path="src/FeedbackInsight.Llm.Gateway/FeedbackInsight.Llm.Gateway.csproj" />
+    <Project Path="src/FeedbackInsight.Llm.Stub/FeedbackInsight.Llm.Stub.csproj" />
     <Project Path="src/FeedbackInsight.MigrationService/FeedbackInsight.MigrationService.csproj" />
     <Project Path="src/FeedbackInsight.ServiceDefaults/FeedbackInsight.ServiceDefaults.csproj" />
   </Folder>

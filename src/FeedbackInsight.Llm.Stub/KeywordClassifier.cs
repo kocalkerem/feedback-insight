@@ -1,9 +1,7 @@
-using FeedbackInsight.Data;
+namespace FeedbackInsight.Llm.Stub;
 
-namespace FeedbackInsight.Classifier.Worker;
-
-// Keyword rules standing in for the LLM until F2.
-public sealed class FakeFeedbackClassifier : IFeedbackClassifier
+// Keyword rules that stand in for the model in tests and CI.
+internal static class KeywordClassifier
 {
     private static readonly string[] NegativeWords = ["bad", "slow", "broken", "refund", "angry", "terrible", "kötü", "yavaş", "bozuk", "iade"];
     private static readonly string[] PositiveWords = ["great", "love", "thanks", "excellent", "fast", "harika", "teşekkür", "mükemmel", "hızlı"];
@@ -16,24 +14,22 @@ public sealed class FakeFeedbackClassifier : IFeedbackClassifier
         ("Product", ["quality", "broken", "feature", "kalite", "bozuk", "özellik"]),
     ];
 
-    public string Version => "fake-v1";
-
-    public Task<FeedbackClassification> ClassifyAsync(string text, CancellationToken cancellationToken)
+    public static (string Sentiment, string Category, string Urgency) Classify(string text)
     {
         var lower = text.ToLowerInvariant();
 
         var negative = NegativeWords.Count(lower.Contains);
         var positive = PositiveWords.Count(lower.Contains);
-        var sentiment = negative > positive ? Sentiment.Negative
-            : positive > negative ? Sentiment.Positive
-            : Sentiment.Neutral;
+        var sentiment = negative > positive ? "Negative"
+            : positive > negative ? "Positive"
+            : "Neutral";
 
         var category = Categories.FirstOrDefault(c => c.Words.Any(lower.Contains)).Category ?? "General";
 
-        var urgency = UrgentWords.Any(lower.Contains) ? Urgency.High
-            : sentiment == Sentiment.Negative ? Urgency.Medium
-            : Urgency.Low;
+        var urgency = UrgentWords.Any(lower.Contains) ? "High"
+            : sentiment == "Negative" ? "Medium"
+            : "Low";
 
-        return Task.FromResult(new FeedbackClassification(sentiment, category, urgency));
+        return (sentiment, category, urgency);
     }
 }

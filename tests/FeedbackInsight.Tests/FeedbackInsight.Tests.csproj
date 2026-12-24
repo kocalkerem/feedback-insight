@@ -30,6 +30,7 @@
     <ProjectReference Include="..\..\src\FeedbackInsight.AppHost\FeedbackInsight.AppHost.csproj" />
     <ProjectReference Include="..\..\src\FeedbackInsight.Classifier.Worker\FeedbackInsight.Classifier.Worker.csproj" />
     <ProjectReference Include="..\..\src\FeedbackInsight.Data\FeedbackInsight.Data.csproj" />
+    <ProjectReference Include="..\..\src\FeedbackInsight.Llm.Gateway\FeedbackInsight.Llm.Gateway.csproj" />
   </ItemGroup>
 
 </Project>

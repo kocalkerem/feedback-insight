@@ -6,6 +6,7 @@ namespace FeedbackInsight.Tests;
 public sealed class AppHostFixture : IAsyncLifetime
 {
     public static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
+    public const int GatewayPermitsPerMinute = 20;
 
     private DistributedApplication? _app;
 
@@ -16,9 +17,14 @@ public sealed class AppHostFixture : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        // Fresh SQL data on every run: no volume, so tests never see rows from earlier runs.
-        var appHost = await DistributedApplicationTestingBuilder.CreateAsync(
-            typeof(ResourceNames), [$"--{ResourceNames.EphemeralDataSetting}=true"], cancellationToken);
+        // Fresh SQL data (no volume), the LLM stub instead of Azure OpenAI, and a low gateway limit the tests can reach.
+        string[] args =
+        [
+            $"--{ResourceNames.EphemeralDataSetting}=true",
+            $"--{ResourceNames.FakeLlmSetting}=true",
+            $"--{ResourceNames.GatewayPermitsSetting}={GatewayPermitsPerMinute}",
+        ];
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync(typeof(ResourceNames), args, cancellationToken);
         appHost.Services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
 
         _app = await appHost.BuildAsync(cancellationToken).WaitAsync(StartupTimeout, cancellationToken);

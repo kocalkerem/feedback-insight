@@ -36,11 +36,20 @@ public sealed class FeedbackMessageHandler(
             return;
         }
 
-        var classification = await classifier.ClassifyAsync(feedback.Text, cancellationToken);
-
         // The handler is a singleton and runs messages in parallel; each message gets its own DbContext.
         await using var scope = scopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FeedbackDbContext>();
+
+        // Skip the paid LLM call for a redelivery we already stored; the key check below still covers races.
+        if (await dbContext.Feedback.AnyAsync(f => f.Id == feedback.FeedbackId, cancellationToken))
+        {
+            logger.LogInformation("Feedback {FeedbackId} is already stored; completing without classifying.",
+                feedback.FeedbackId);
+            await args.CompleteMessageAsync(message, cancellationToken);
+            return;
+        }
+
+        var classification = await classifier.ClassifyAsync(feedback.Text, cancellationToken);
 
         dbContext.Feedback.Add(new Feedback
         {

@@ -2,7 +2,7 @@
 
 > Buraya girmeyen hiçbir kaynak Azure'da açılmaz.
 
-**Son güncelleme:** F1 sonrası (2026-12-24)
+**Son güncelleme:** F2 sonrası (2026-12-24)
 **Bölge:** North Europe (planlanan) · **Resource Group:** `rg-feedbackinsight-dev` (planlanan)
 
 ## Azure kaynakları
@@ -19,7 +19,11 @@
 | Budget alert | `rg-feedbackinsight-dev` kapsamında | Açık unutulan kaynağı yakalamak | F4 | ⬜ |
 | Log Analytics + App Insights | `log-` / `appi-feedbackinsight-dev` | Log, metrik, trace | F4 | ⬜ |
 
-Henüz hiçbir Azure kaynağı açılmadı.
+Henüz bu projeye ait Azure kaynağı açılmadı.
+
+**Paylaşılan (F2'den itibaren, yalnız yerel geliştirme):** insighthub'ın `oai-insighthub-dev01` / `gpt-5.4-nano`
+deployment'ı, geliştiricinin `az login` kimliğiyle. TPM kotası iki projede ortak; kendi `oai-feedbackinsight-dev`
+kaynağı F4'te Bicep ile açılır.
 
 ## Geliştirme araçları
 
@@ -36,6 +40,7 @@ Henüz hiçbir Azure kaynağı açılmadı.
 |---|---|---|
 | Service Bus emulator (`servicebus-emulator:2.0.1`) | `feedback-received` kuyruğu | Kendi mssql container'ını da açar; kuyruk TTL varsayılanı 1 sa |
 | SQL Server (`Aspire.Hosting.SqlServer`) | `feedbackdb` | Yerelde data volume'lü; testlerde volume'süz |
+| Redis (`Aspire.Hosting.Redis`) | Gateway rate limit + yanıt cache'i | Volume yok; TLS ve parola ile açılır (`redis-cli --tls`) |
 
 ## Yerel disk düzeni
 

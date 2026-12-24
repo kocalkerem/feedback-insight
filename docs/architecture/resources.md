@@ -2,7 +2,7 @@
 
 > Buraya girmeyen hiçbir kaynak Azure'da açılmaz.
 
-**Son güncelleme:** F0 sonrası (2026-12-20)
+**Son güncelleme:** F1 sonrası (2026-12-24)
 **Bölge:** North Europe (planlanan) · **Resource Group:** `rg-feedbackinsight-dev` (planlanan)
 
 ## Azure kaynakları
@@ -29,6 +29,13 @@ Henüz hiçbir Azure kaynağı açılmadı.
 | Aspire proje şablonları 17.0.1 | F0 | ✅ |
 | Docker Desktop | F1 | ✅ kurulu |
 | Azure CLI, kubectl, Helm, k6 | F4–F5 | ⬜ |
+
+## Yerel container'lar (Aspire yönetir)
+
+| Container | Ne için | Not |
+|---|---|---|
+| Service Bus emulator (`servicebus-emulator:2.0.1`) | `feedback-received` kuyruğu | Kendi mssql container'ını da açar; kuyruk TTL varsayılanı 1 sa |
+| SQL Server (`Aspire.Hosting.SqlServer`) | `feedbackdb` | Yerelde data volume'lü; testlerde volume'süz |
 
 ## Yerel disk düzeni
 

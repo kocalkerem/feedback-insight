@@ -38,7 +38,7 @@ Testler tek bir AppHost'u paylaşan `AppHostFixture`'a geçti (yerelde 1 dk 38 s
   aylık birkaç dolar fark; asıl risk açık unutmak (resource group başına budget alert ile karşılanır).
 - **Karar:** her proje kendi cluster'ını kurar; planlar değişmez.
 
-## F1 — Alım hattı (devam ediyor, 2026-12-20)
+## F1 — Alım hattı (2026-12-20 → 2026-12-24, tamamlandı)
 
 **Eklenenler:** `Contracts` (mesaj `FeedbackReceived`, `QueueNames`), `Data` (`Feedback` entity, `FeedbackDbContext`,
 `InitialCreate` migration), `MigrationService` (şemayı kurup çıkar). AppHost'a Service Bus emulator + `feedback-received`
@@ -55,13 +55,42 @@ kuyruğu (`MaxDeliveryCount = 5`) ve SQL Server (`WithDataVolume`, testlerde kap
   çekiyor (NU1903, GHSA-jhxf-6qff-p2jg). Aspire 17.0.2 de düzeltmiyor.
 
 **Gözlenen:** Emulator, iki SQL container'ı ve migration ayağa kalktı; boş metin ve geçersiz anahtar 400, geçerli istek 202.
-Handler henüz yazılmadığı için worker `NotImplementedException` alıyor; işlemci mesajı abandon edip yeniden teslim ediyor.
 
-**Sırada:** `FeedbackMessageHandler`'ı geliştiriciyle birlikte yazmak, ardından integration testler.
+**Handler (2026-12-22):** `FeedbackMessageHandler` PeekLock + `AutoCompleteMessages = false` ile çalışır.
+- Okunamayan gövde (JSON değil, boş, kimlik/metin/kaynak eksik, uzunluk aşımı) tekrar denenmeden `InvalidBody` nedeniyle DLQ'ya gider.
+- Mükerrer PK (SQL 2627/2601) yakalanır, mesaj complete edilir; diğer hatalar abandon → yeniden teslim → 5. denemede DLQ.
+- `catch` yalnız mükerrer anahtarda; ölçülen throw/catch maliyeti ~1,5 µs, DB gidiş-dönüşünün (~1 ms) yanında önemsiz.
+- `DeadLetteringOnMessageExpiration = true`: süresi dolan mesaj silinmez, `TTLExpiredException` nedeniyle DLQ'ya gider (emulator'de doğrulandı).
+
+**Retry katmanları:** Service Bus abandon (anında, backoff yok) · lock süresi dolması (1 dk sonra tekrar) · EF
+`EnableRetryOnFailure` (Aspire varsayılanı, yalnız geçici SQL hataları) · `ServiceBusRetryOptions` (ağ işlemleri, üstel).
+Katmanlar birbirini çarpar; F2'de LLM çağrısı eklenince retry fırtınasına dikkat.
+
+**Doğrulama:**
+- Elle: 4 POST (ikisi aynı `Idempotency-Key`) → SQL'de 3 satır, sınıflandırma doğru. Kuyruğa doğrudan atılan bozuk
+  mesajlar `InvalidBody` nedeniyle DLQ'da, teslim sayısı 0.
+- Emulator kuyruk değerleri: `DefaultMessageTimeToLive` 1 sa (emulator varsayılanı), `LockDuration` 1 dk, `MaxDeliveryCount` 5.
+- Testler: 12/12 geçti (~1 dk 20 sn). Uçtan uca iki test (sınıflandırılıp kaydedilme, tekrar eden anahtarla tek satır) handler
+  stub'a geri alınınca 60 sn zaman aşımıyla kırıldı. Gövde okuma kuralları için unit testler eklendi.
+- Testler tek AppHost'u `[Collection]` ile paylaşıyor (iki fixture'la 1 dk 38 sn idi); SQL testlerde volume'süz.
+- CI'da container'larla henüz çalışmadı (runner ~1,9 GB image çekecek).
+
+**Paket sabitlemeleri:**
+- `Microsoft.Bcl.Cryptography` 10.0.16 (AppHost, Data): `Microsoft.Data.SqlClient` 7.1.1 açıklı 10.0.15'i çekiyor (GHSA-jhxf-6qff-p2jg).
+  Geliştiriciye sorulmadan eklendi; sonradan kalması onaylandı.
+- `YamlDotNet` 18.1.2 (AppHost): Aspire'ın çektiği `KubernetesClient` 19.0.2 açıklı 18.1.0'ı çekiyor (GHSA-r5w3-c3gf-w53h). Onaylı.
+- Kural (2026-12-22): güvenlik açıkları yalnız bildirilir; bağımlı paket uyumu öncelikli, sabitleme/yükseltme onaysız yapılmaz.
+
+**Takılınanlar:** Docker Desktop iki kez kapalıydı (Resource Saver olabilir); testler "container runtime unhealthy" ile düştü,
+yeniden başlatınca geçti. Emulator image'ında `sh` yok; config `docker cp` ile okundu.
+
+**F2'ye taşınanlar:** abandon için backoff kararı (DeliveryCount'a göre gecikme ya da zamanlanmış yeniden gönderim);
+mükerrer kontrolünü LLM çağrısından önceye almak; circuit breaker; uzun LLM çağrısı ve lock yenileme.
+**F4/F5'e taşınanlar:** kuyruk TTL'ini Bicep'te açıkça vermek; DLQ alarmı; `terminationGracePeriodSeconds`; SQL auto-pause.
 
 **Bilinen riskler (F1, 2026-12-22):**
 - Abandon'da backoff yok; tekrar denemeler anında tükenir. SQL için EF retry (Aspire varsayılanı) karşılıyor; LLM hataları için F2'de karar gerek.
-- Mesaj süresi dolunca `DeadLetteringOnMessageExpiration` kapalıysa iz bırakmadan silinir.
+- ~~Mesaj süresi dolunca `DeadLetteringOnMessageExpiration` kapalıysa iz bırakmadan silinir.~~ Çözüldü: ayar açık, DLQ'ya gidiyor.
 - `Idempotency-Key` opsiyonel; göndermeyen istemcinin tekrar denemesi mükerrer kayıt üretir.
 - LLM çağrısı lock yenileme süresini (5 dk) aşarsa mesaj tekrar gelir (PK yakalar, ama LLM maliyeti boşa gider).
 - DLQ izlenmiyor; F4'te alarm, F6'da Copilot aracı.

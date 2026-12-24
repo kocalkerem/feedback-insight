@@ -20,15 +20,15 @@ açıklarken varsayım yapma, adımları göster.
 
 ## Mevcut durum
 
-**Tamamlanan:** F0 (iskelet)
-**Sırada:** F1 — Ingest.Api → Service Bus → Worker → SQL (sınıflandırma sahte)
+**Tamamlanan:** F0 (iskelet), F1 (alım hattı; CI'da container'lı çalışma henüz doğrulanmadı)
+**Sırada:** F2 — LLM Gateway, Worker gerçek sınıflandırma
 
 ## Faz planı
 
 | # | Faz | Durum |
 |---|---|---|
 | F0 | İskelet: solution, Aspire, boş servisler, CI | ✅ |
-| F1 | Alım hattı: API → Service Bus → Worker → SQL | ⬜ |
+| F1 | Alım hattı: API → Service Bus → Worker → SQL | ✅ |
 | F2 | LLM Gateway: YARP + `IChatClient`, rate limit, Redis cache | ⬜ |
 | F3 | Blazor dashboard + haftalık özet (MVP) | ⬜ |
 | F4 | Azure altyapısı (Bicep): VNet, AKS, private endpoint | ⬜ |
@@ -49,11 +49,14 @@ feedback-insight/
 ├── src/
 │   ├── FeedbackInsight.AppHost/          # Aspire orkestrasyon (yerel)
 │   ├── FeedbackInsight.ServiceDefaults/  # OTel, health check, service discovery
+│   ├── FeedbackInsight.Contracts/        # kuyruk mesajları, kuyruk adları
+│   ├── FeedbackInsight.Data/             # EF Core DbContext, entity, migration'lar
+│   ├── FeedbackInsight.MigrationService/ # şemayı uygulayıp çıkar (AKS'te Job)
 │   ├── FeedbackInsight.Ingest.Api/       # geri bildirim alımı
 │   ├── FeedbackInsight.Classifier.Worker/# kuyruk tüketicisi
 │   ├── FeedbackInsight.Llm.Gateway/      # LLM erişim katmanı
 │   └── FeedbackInsight.Insights.Web/     # Blazor dashboard
-├── tests/FeedbackInsight.Tests/          # Aspire.Hosting.Testing ile integration test
+├── tests/FeedbackInsight.Tests/          # integration (Aspire.Hosting.Testing) + unit test
 ├── docs/ (adr, architecture, devlog.md)
 └── .github/workflows/ci.yml
 ```

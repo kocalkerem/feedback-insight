@@ -9,10 +9,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FeedbackInsight.Classifier.Worker;
 
 // Settles each message itself: complete after the row is saved, dead-letter what can never be processed,
-// and let any other exception propagate so the processor abandons the message for a retry.
+// stop receiving on an outage, and let any other exception propagate so the processor abandons the message for a retry.
 public sealed class FeedbackMessageHandler(
     IServiceScopeFactory scopeFactory,
     IFeedbackClassifier classifier,
+    OutageDetector outageDetector,
     TimeProvider timeProvider,
     ILogger<FeedbackMessageHandler> logger)
 {
@@ -35,6 +36,45 @@ public sealed class FeedbackMessageHandler(
             await args.DeadLetterMessageAsync(message, InvalidBodyReason, error, cancellationToken);
             return;
         }
+
+        try
+        {
+            await ProcessAsync(args, feedback, cancellationToken);
+            outageDetector.ReportSuccess();
+        }
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogInformation("Receiving stopped ({Reason}); releasing feedback {FeedbackId}.", ex.GetType().Name, feedback.FeedbackId);
+            await ReleaseAsync(args);
+        }
+        catch (Exception ex)
+        {
+            if (!outageDetector.ReportFailure(feedback.FeedbackId, ex))
+            {
+                throw;
+            }
+
+            logger.LogWarning(ex, "Outage; holding feedback {FeedbackId} until receiving stops.", feedback.FeedbackId);
+            // Released earlier, the queue would hand the message straight back and burn another delivery.
+            await UntilReceivingStopsAsync(cancellationToken);
+            await ReleaseAsync(args);
+        }
+    }
+
+    // The processor does not abandon cancelled work; without this the message stays locked until the lock expires.
+    private static Task ReleaseAsync(ProcessMessageEventArgs args) =>
+        args.AbandonMessageAsync(args.Message, cancellationToken: CancellationToken.None);
+
+    private static async Task UntilReceivingStopsAsync(CancellationToken receiving)
+    {
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var registration = receiving.Register(() => stopped.TrySetResult());
+        await stopped.Task;
+    }
+
+    private async Task ProcessAsync(ProcessMessageEventArgs args, FeedbackReceived feedback, CancellationToken cancellationToken)
+    {
+        var message = args.Message;
 
         // The handler is a singleton and runs messages in parallel; each message gets its own DbContext.
         await using var scope = scopeFactory.CreateAsyncScope();

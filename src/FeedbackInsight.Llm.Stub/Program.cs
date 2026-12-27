@@ -8,9 +8,22 @@ builder.AddServiceDefaults();
 var app = builder.Build();
 app.MapDefaultEndpoints();
 
+// Tests switch the model "down" and "up" here.
+var isDown = false;
+app.MapPut("/outage/{enabled:bool}", (bool enabled) =>
+{
+    Volatile.Write(ref isDown, enabled);
+    return Results.NoContent();
+});
+
 // Same path as the Azure OpenAI v1 API, so the gateway forwards to either without changes.
 app.MapPost("/openai/v1/chat/completions", async (HttpRequest request, CancellationToken cancellationToken) =>
 {
+    if (Volatile.Read(ref isDown))
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
     var body = await JsonNode.ParseAsync(request.Body, cancellationToken: cancellationToken);
     var model = body?["model"]?.GetValue<string>() ?? "stub";
     var text = ChatRequestText.LastUserMessage(body);

@@ -118,6 +118,7 @@ JSON şema çıktı); `FakeFeedbackClassifier` silindi. Paketler (onaylı): `Yar
 - Upstream'e `Accept-Encoding` gönderilmiyor: cache'teki baytlar ve `usage` okuma sıkıştırma çözmeden çalışsın.
 - Worker'da retry tek katman: OpenAI SDK'nın kendi retry'ı kapalı (`maxRetries: 0`), HttpClient resilience handler kalıyor;
   deneme timeout'u 10 sn → 60 sn, toplam 3 dk (circuit breaker örnekleme süresi denemenin en az 2 katı olmak zorunda).
+  Bu süreler 2026-12-27'ye kadar devrede değildi; aşağıdaki "Arızada kuyruğu durdurma" bölümüne bak.
 - Mükerrer kontrolü LLM çağrısından önce (`AnyAsync`); PK yakalama yarış durumu için duruyor.
 - Testler ve CI stub ile (`FeedbackInsight:FakeLlm=true`); yerelde `dotnet run` insighthub'ın `oai-insighthub-dev01` /
   `gpt-5.4-nano` kaynağına gider (yeni kaynak yok, TPM kotası ortak). PII maskeleme F3'e bırakıldı.
@@ -144,7 +145,7 @@ saniyeler içinde tüketip DLQ'ya gitti (abandon'da backoff yok riski gözlendi)
 **Bilinen riskler (F2):**
 - `X-Client-Id` doğrulanmıyor; isteyen başka bir istemci gibi görünebilir. Token ile doğrulama F5'te, ağ izolasyonu F4/F5'te.
 - Streaming (`stream: true`) desteklenmiyor: cache middleware yanıtı tamamen bellekte tamponluyor.
-- Abandon'da backoff hâlâ yok; 429 alan mesaj resilience handler'ın denemeleri bitince hemen tekrar gelir.
+- ~~Abandon'da backoff yok; LLM hatası alan mesaj hemen tekrar gelir.~~ Çözüldü (2026-12-27): worker LLM veya SQL arızasında mesaj almayı durduruyor.
 - Model 200 ile geçersiz içerik dönerse cevap yine cache'lenir; tekrar gelen mesaj 24 sa boyunca aynı bozuk cevabı alır (koddan çıkarıldı, denenmedi).
   Bilerek böyle bırakıldı (2026-12-25): gerçek modelde görülmedi, worker geçersiz değeri zaten reddediyor. Görülürse ilk adım:
   izin verilen değerleri JSON şemasına kesin liste (enum) olarak koymak; şu an yalnız prompt'ta ve alan açıklamalarında yazıyor.
@@ -164,3 +165,27 @@ düzeltmeden sonra 4'ü de geçti. Tüm testler 36/36 (~1 dk 35 sn, 2026-12-25).
 **Rate limit algoritması (2026-12-25):** sabit pencerede kalındı. Bilinen zayıflık: dakika sınırında teorik olarak limitin iki katı
 istek geçebilir. Bugün etkisi yok (worker aynı anda en fazla 4 mesaj işliyor). F5 yük testinde Azure'dan 429 görülürse
 kayan pencere / token bucket yeniden değerlendirilir.
+
+**Arızada kuyruğu durdurma (2026-12-27):** F1'den taşınan "abandon için backoff" kararı. İlke: worker işi bitiremeyecekse mesaj almaz;
+ortak bir arıza mesajların 5 hakkını arka arkaya tüketmez. Worker önce mesaj almayı durdurur, sonra eldekileri bırakır, yoklar, düzelince devam eder.
+- İlk mesajda durduran: LLM'e ulaşılamaması (bağlantı, timeout, açık devre, 401/403/408/429, 5xx) ve SQL'e ulaşılamaması
+  (EF denemelerinin tükenmesi, bağlantı kopması, veritabanının açılamaması, oturum hatası).
+- Art arda 3 *farklı* mesajda durduran: diğer bütün hatalar (LLM'in 400/404'ü, geçersiz model cevabı, beklenmeyen hata). Tek bozuk mesaj sistemi
+  durdurmaz, kendi haklarını tüketip DLQ'ya gider.
+- Yoklama hem SQL'i (gerçek tabloya sorgu) hem LLM'i (her seferinde farklı metin, yoksa cache cevaplar) dener: 15 sn, 30 sn, sonra her 1 dk.
+  Devam edince hiç mesaj işlenemezse sonraki duruş daha uzun beklemeyle başlar.
+- Her pod kendi karar verir. Buluttaki mesaj TTL'i 3 gün olacak (hafta sonu arızası); F4'te Bicep'te verilecek.
+- Seçilmeyen: mesajı worker'da bekletmek (kilit yenileme ve deneme hakkı sınırına takılır).
+- Bilinen sınırlar: her duruşta pod başına en fazla 4 mesaj 1 hak harcar; yoklama geçtiği halde işleme hep hata veriyorsa (ör. kod hatası) haklar
+  yavaş da olsa biter. Durma kararı LLM istekleri askıda kalırsa en çok 3 dk, SQL'de EF denemeleri yüzünden ~1,5 dk sürer.
+
+**Bu işte bulunan iki hata:**
+- 60 sn / 3 dk ayarı `llm-gateway-standard` adına yazılmıştı, çalışan handler'ın adı ise `-standard` (ServiceDefaults'tan geliyor).
+  Worker varsayılan 10 sn / 30 sn ile çalışıyordu. `ConfigureAll` ile düzeltildi; 12 sn süren cevap testi eski ayarla kırıldı.
+- `StopProcessingAsync` iptal ettiği mesajı abandon etmiyor (log'da görüldü); mesaj kilit dolana kadar beklerdi. Handler artık açıkça bırakıyor,
+  kapanışta da.
+
+**Ölçüm ve test:** eski davranışta 503 dönen stub ile 4 mesaj 37–41 sn'de DLQ'ya düştü. Yeni testte arızaya yakalanan mesaj 1 hak, arıza sırasında
+gelen 0 hak harcadı; düzelince ikisi de SQL'e yazıldı, DLQ boş kaldı. Aynı test eski davranışta kırıldı (1 yerine 4 teslim).
+SQL testi veritabanını `OFFLINE` yapıp açar: arıza sırasında mesajlar kuyrukta serbest bekledi, açılınca kaydedildi; SQL kapsanmadan önceki kodda kırıldı.
+Tüm testler 69/69 (5 dk; SQL testi EF denemelerini beklediği için uzun). Gerçek Azure arızasıyla denenmedi.

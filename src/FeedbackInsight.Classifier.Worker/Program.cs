@@ -1,14 +1,10 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using FeedbackInsight.Classifier.Worker;
-using FeedbackInsight.Contracts;
 using FeedbackInsight.Data;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using OpenAI;
-
-const string GatewayClientName = "llm-gateway";
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
@@ -20,21 +16,12 @@ builder.Services.AddOptions<LlmOptions>()
     .Validate(o => !string.IsNullOrWhiteSpace(o.Model), "Llm:Model is required.")
     .ValidateOnStart();
 
-builder.Services.AddHttpClient(GatewayClientName, http =>
-    http.DefaultRequestHeaders.Add(LlmGatewayHeaders.ClientId, builder.Environment.ApplicationName));
-
-// The default 10 s attempt timeout is too short for a model call; the sampling window must stay at least twice the attempt.
-builder.Services.Configure<HttpStandardResilienceOptions>($"{GatewayClientName}-standard", resilience =>
-{
-    resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
-    resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
-    resilience.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(3);
-});
+builder.AddLlmGatewayHttpClient();
 
 builder.Services.AddSingleton<IChatClient>(services =>
 {
     var llm = services.GetRequiredService<IOptions<LlmOptions>>().Value;
-    var http = services.GetRequiredService<IHttpClientFactory>().CreateClient(GatewayClientName);
+    var http = services.GetRequiredService<IHttpClientFactory>().CreateClient(LlmGatewayHttpClient.Name);
     var openAi = new OpenAIClient(
         // The gateway drops caller credentials and adds its own; the SDK still requires a key.
         new ApiKeyCredential("unused-gateway-authenticates"),
@@ -51,6 +38,11 @@ builder.Services.AddSingleton<IChatClient>(services =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IFeedbackClassifier, LlmFeedbackClassifier>();
+builder.Services.AddSingleton<OutageDetector>();
+// SQL first: it is the free check.
+builder.Services.AddSingleton<IDependencyCheck, SqlCheck>();
+builder.Services.AddSingleton<IDependencyCheck, LlmCheck>();
+builder.Services.AddSingleton<RecoveryProbe>();
 builder.Services.AddSingleton<FeedbackMessageHandler>();
 builder.Services.AddHostedService<Worker>();
 

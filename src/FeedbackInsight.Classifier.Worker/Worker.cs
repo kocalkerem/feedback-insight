@@ -3,10 +3,12 @@ using FeedbackInsight.Contracts;
 
 namespace FeedbackInsight.Classifier.Worker;
 
-// Owns the Service Bus processor: starts it on host start, drains it on shutdown.
+// Owns the Service Bus processor: starts it on host start, pauses it while the LLM or SQL is down, stops it on shutdown.
 public class Worker(
     ServiceBusClient client,
     FeedbackMessageHandler handler,
+    OutageDetector outageDetector,
+    RecoveryProbe recoveryProbe,
     ILogger<Worker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -28,16 +30,27 @@ public class Worker(
             return Task.CompletedTask;
         };
 
-        await processor.StartProcessingAsync(stoppingToken);
-        logger.LogInformation("Listening on queue {Queue}.", QueueNames.FeedbackReceived);
-
         try
         {
-            await Task.Delay(Timeout.Infinite, stoppingToken);
+            while (true)
+            {
+                await processor.StartProcessingAsync(stoppingToken);
+                logger.LogInformation("Listening on queue {Queue}.", QueueNames.FeedbackReceived);
+
+                await outageDetector.OutageDetected.WaitAsync(stoppingToken);
+
+                // Stops receiving, cancels in-flight handlers (their messages go back to the queue) and waits for them.
+                await processor.StopProcessingAsync(CancellationToken.None);
+                logger.LogWarning("Outage: stopped receiving; messages wait in the queue.");
+
+                await recoveryProbe.WaitUntilAvailableAsync(outageDetector.ResumesWithoutSuccess, stoppingToken);
+                outageDetector.Reset();
+                logger.LogInformation("Dependencies are available again.");
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Normal shutdown; stop below lets in-flight messages finish.
+            // Normal shutdown; stop below releases in-flight messages.
         }
 
         await processor.StopProcessingAsync(CancellationToken.None);

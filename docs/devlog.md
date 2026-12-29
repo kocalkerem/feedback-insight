@@ -189,3 +189,18 @@ ortak bir arıza mesajların 5 hakkını arka arkaya tüketmez. Worker önce mes
 gelen 0 hak harcadı; düzelince ikisi de SQL'e yazıldı, DLQ boş kaldı. Aynı test eski davranışta kırıldı (1 yerine 4 teslim).
 SQL testi veritabanını `OFFLINE` yapıp açar: arıza sırasında mesajlar kuyrukta serbest bekledi, açılınca kaydedildi; SQL kapsanmadan önceki kodda kırıldı.
 Tüm testler 69/69 (5 dk; SQL testi EF denemelerini beklediği için uzun). Gerçek Azure arızasıyla denenmedi.
+
+**Service Bus arızasında API (2026-12-27):** F1 kodunun eksiği; tekrar deneme kuralları uçtan uca incelenirken bulundu. API gönderimi süresiz
+bekliyordu ve hata yakalanmadığı için istemci 500 alıyordu; geri bildirim hiçbir yere yazılmıyordu. Üç karar:
+- İstemci en fazla 10 sn bekler (5 sn: kısa takılmada gereksiz hata; 30 sn: kullanıcı vazgeçer).
+- Kuyruğa yazılamazsa `503` + `Retry-After: 30`. Seçilmeyen: 202 dönüp bellekte tutmak (API kapanırsa kayıp fark edilmez), outbox
+  (API'yi SQL'e bağımlı yapar).
+- `503` cevabı `feedbackId` taşır; istemci onu `Idempotency-Key` olarak geri yollarsa tek kayıt kalır. Anahtar isteğe bağlı kaldı.
+  Worker'daki mükerrer kontrolü değişmedi.
+
+Ölçümle değişen iki varsayım: (1) `TryTimeout` = 5 sn, 10 sn'ye iki deneme sığdırmıyor; takılan bağlantıda ikinci deneme 11,7. saniyede başladı.
+(2) Gönderime verilen token bağlantı takılıyken geç duyuluyor (varsayılan 60 sn ayarında 30 sn sonra hâlâ bekliyordu). Sınırı `WaitAsync`
+sağlıyor; `TryTimeout` = 5 sn yalnız vazgeçilen gönderimin arkada uzun süre asılı kalmaması için duruyor.
+- Bilinen sınırlar: istemci tekrar göndermezse geri bildirim kaybolur; `503` cevabı istemciye ulaşmazsa ve kendi anahtarı yoksa mükerrer oluşabilir.
+- API'de istemci doğrulama yok ve fazlara yazılmadı. F3 için kural: kimliği bilmek kaydı okuma yetkisi vermez.
+- Test: `SubmitFeedbackQueueOutageTests` (8 test, containersız). İlk yazılan 6 testin 4'ü eski kodda kırıldı. Tüm testler 77/77 (5 dk 9 sn). Gerçek Service Bus arızasıyla denenmedi.
